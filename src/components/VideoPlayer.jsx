@@ -7,44 +7,65 @@ import "videojs-vr/dist/videojs-vr.css";
 const VideoPlayer = ({ videoId, onEnded }) => {
   const containerRef = useRef(null);
   const playerRef = useRef(null);
+  const vrRef = useRef(null); // NUEVO: Referencia para guardar el plugin VR y su cámara
 
-  // SOLUCIÓN AL BUG: Usamos una referencia para guardar la función onEnded más reciente.
-  // Esto evita que el player se quede con una versión "vieja" de la función que cree que el índice sigue siendo 0.
+  // Referencia para solucionar el problema del "Stale Closure"
   const onEndedRef = useRef(onEnded);
 
-  // Mantenemos la referencia siempre actualizada
   useEffect(() => {
     onEndedRef.current = onEnded;
   }, [onEnded]);
 
-  // --- NUEVO: Lógica de Control por Teclado (Frame a Frame) ---
+  // --- LÓGICA DE CONTROLES (ZOOM + FRAMES) ---
   useEffect(() => {
+    // 1. Manejo del Teclado
     const handleKeyDown = (event) => {
       const player = playerRef.current;
       if (!player) return;
 
-      // Definimos cuánto dura un frame (aprox 1/30 segundos = 0.033s)
-      // Puedes subirlo a 0.05 si sientes que el salto es muy corto.
       const FRAME_TIME = 1 / 30;
 
+      // Intentamos obtener la cámara desde nuestra referencia o desde el tech interno
+      // En v1.7.1 a veces la cámara está en vrRef.current.camera o en vrRef.current.threeJs.camera
+      const vrPlugin = vrRef.current;
+      const camera =
+        vrPlugin?.camera ||
+        (player.tech_ && player.tech_.vr && player.tech_.vr.camera);
+
       switch (event.key) {
+        // --- FRAMES ---
         case "ArrowRight":
-          // Evitamos que la página haga scroll
           event.preventDefault();
-          // Pausamos para poder ver el frame estático
           player.pause();
-          // Avanzamos un frame
           player.currentTime(player.currentTime() + FRAME_TIME);
           break;
 
         case "ArrowLeft":
           event.preventDefault();
           player.pause();
-          // Retrocedemos un frame
           player.currentTime(player.currentTime() - FRAME_TIME);
           break;
 
-        case " ": // Barra espaciadora para Play/Pause (Opcional pero útil)
+        // --- ZOOM (FLECHAS) ---
+        case "ArrowUp": // Acercar (Zoom In)
+          event.preventDefault();
+          if (camera) {
+            // Bajamos el FOV (Campo de visión) -> Se ve más cerca
+            camera.fov = Math.max(30, camera.fov - 2);
+            camera.updateProjectionMatrix(); // OBLIGATORIO para aplicar cambios
+          }
+          break;
+
+        case "ArrowDown": // Alejar (Zoom Out)
+          event.preventDefault();
+          if (camera) {
+            // Subimos el FOV -> Se ve más lejos
+            camera.fov = Math.min(100, camera.fov + 2);
+            camera.updateProjectionMatrix();
+          }
+          break;
+
+        case " ":
           event.preventDefault();
           if (player.paused()) player.play();
           else player.pause();
@@ -55,16 +76,40 @@ const VideoPlayer = ({ videoId, onEnded }) => {
       }
     };
 
-    // Agregamos el "oído" al documento entero
-    document.addEventListener("keydown", handleKeyDown);
+    // 2. Manejo de la Rueda del Mouse (Zoom Manual)
+    const handleWheel = (event) => {
+      const player = playerRef.current;
+      // Solo actuar si el mouse está sobre el video (opcional, pero recomendable)
+      // Aquí asumimos que si el evento llega al documento y estamos en fullscreen o foco, lo tomamos.
 
-    // Limpieza: quitamos el oído cuando el componente se desmonta
+      const vrPlugin = vrRef.current;
+      const camera =
+        vrPlugin?.camera ||
+        (player && player.tech_ && player.tech_.vr && player.tech_.vr.camera);
+
+      if (camera) {
+        // deltaY > 0 es scroll abajo (Alejar), deltaY < 0 es scroll arriba (Acercar)
+        const zoomSpeed = 2;
+        const newFov = camera.fov + (event.deltaY > 0 ? zoomSpeed : -zoomSpeed);
+
+        // Limitamos entre 30 (muy cerca) y 100 (muy lejos)
+        camera.fov = Math.max(30, Math.min(100, newFov));
+        camera.updateProjectionMatrix();
+      }
+    };
+
+    // Agregamos los listeners
+    document.addEventListener("keydown", handleKeyDown);
+    // Usamos { passive: false } para poder detectar bien el scroll si fuera necesario prevenir default
+    document.addEventListener("wheel", handleWheel, { passive: true });
+
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("wheel", handleWheel);
     };
-  }, []); // Array vacío: se ejecuta al montar el componente
+  }, []);
 
-  // Inicialización del Reproductor (Solo una vez)
+  // --- Inicialización del Reproductor ---
   useEffect(() => {
     if (!containerRef.current) return;
     if (playerRef.current) return;
@@ -81,7 +126,7 @@ const VideoPlayer = ({ videoId, onEnded }) => {
       fluid: true,
       muted: true,
       preload: "auto",
-      loop: false, // Correcto: no loopear el mismo video
+      loop: false,
       html5: {
         vhs: {
           overrideNative: true,
@@ -93,35 +138,34 @@ const VideoPlayer = ({ videoId, onEnded }) => {
       },
     }));
 
-    // Inicializar VR
-    player.vr({
+    // Inicializar VR y CAPTURAR LA INSTANCIA
+    // Guardamos lo que devuelve la función en nuestra referencia
+    const vrInstance = player.vr({
       projection: "360",
       debug: false,
       forceCardboard: false,
     });
 
-    // Manejo del fin del video
+    vrRef.current = vrInstance; // <--- AQUÍ GUARDAMOS EL ACCESO A LA CÁMARA
+
     player.on("ended", () => {
-      console.log("Video finalizado (Evento disparado).");
-      // AQUÍ ESTÁ EL TRUCO: Llamamos a la referencia .current
       if (onEndedRef.current) {
         onEndedRef.current();
       }
     });
 
-    // Cleanup
     return () => {
       if (player && !player.isDisposed()) {
         player.dispose();
         playerRef.current = null;
+        vrRef.current = null;
       }
     };
   }, []);
 
-  // Efecto para CAMBIAR DE VIDEO
+  // --- Carga de Video ---
   useEffect(() => {
     const player = playerRef.current;
-
     if (player && !player.isDisposed() && videoId) {
       const newSource = `https://videodelivery.net/${videoId}/manifest/video.m3u8?clientBandwidthHint=100.0`;
 
@@ -133,7 +177,7 @@ const VideoPlayer = ({ videoId, onEnded }) => {
           var promise = player.play();
           if (promise !== undefined) {
             promise.catch((error) => {
-              console.log(`${error}: Autoplay esperando interacción.`);
+              console.log("Autoplay esperando interacción.");
             });
           }
         }
