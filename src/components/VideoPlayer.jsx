@@ -17,6 +17,53 @@ const VideoPlayer = ({ videoId, onEnded }) => {
     onEndedRef.current = onEnded;
   }, [onEnded]);
 
+  // --- NUEVO: Lógica de Control por Teclado (Frame a Frame) ---
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const player = playerRef.current;
+      if (!player) return;
+
+      // Definimos cuánto dura un frame (aprox 1/30 segundos = 0.033s)
+      // Puedes subirlo a 0.05 si sientes que el salto es muy corto.
+      const FRAME_TIME = 1 / 30;
+
+      switch (event.key) {
+        case "ArrowRight":
+          // Evitamos que la página haga scroll
+          event.preventDefault();
+          // Pausamos para poder ver el frame estático
+          player.pause();
+          // Avanzamos un frame
+          player.currentTime(player.currentTime() + FRAME_TIME);
+          break;
+
+        case "ArrowLeft":
+          event.preventDefault();
+          player.pause();
+          // Retrocedemos un frame
+          player.currentTime(player.currentTime() - FRAME_TIME);
+          break;
+
+        case " ": // Barra espaciadora para Play/Pause (Opcional pero útil)
+          event.preventDefault();
+          if (player.paused()) player.play();
+          else player.pause();
+          break;
+
+        default:
+          break;
+      }
+    };
+
+    // Agregamos el "oído" al documento entero
+    document.addEventListener("keydown", handleKeyDown);
+
+    // Limpieza: quitamos el oído cuando el componente se desmonta
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []); // Array vacío: se ejecuta al montar el componente
+
   // Inicialización del Reproductor (Solo una vez)
   useEffect(() => {
     if (!containerRef.current) return;
@@ -86,7 +133,7 @@ const VideoPlayer = ({ videoId, onEnded }) => {
           var promise = player.play();
           if (promise !== undefined) {
             promise.catch((error) => {
-              console.log(`${error} Autoplay esperando interacción.`);
+              console.log(`${error}: Autoplay esperando interacción.`);
             });
           }
         }
