@@ -1,9 +1,10 @@
 import * as React from "react";
+import { useState } from "react";
 import Map, { Source, Layer } from "react-map-gl";
 import VideoPlayer from "./components/VideoPlayer";
 import "mapbox-gl/dist/mapbox-gl.css";
 
-// DATOS DE RUTA
+// --- TUS DATOS ---
 const RUTA_GEOJSON = {
   type: "Feature",
   properties: {},
@@ -23,49 +24,60 @@ const RUTA_GEOJSON = {
 const layerStyle = {
   id: "ruta-layer",
   type: "line",
-  paint: {
-    "line-color": "#333",
-    "line-width": 4,
-    "line-opacity": 0.9,
-  },
+  paint: { "line-color": "#333", "line-width": 4, "line-opacity": 0.9 },
 };
 
+// --- LISTA DE REPRODUCCIÓN (PLAYLIST) ---
+// Aquí pones tus IDs de Cloudflare en orden secuencial
+const PLAYLIST = [
+  { id: "5f358c0a31b0ddf350bb7e76d93a44e5", title: "Video TV1 V1" },
+  // Repito el mismo ID para probar, pero aquí iría el video del siguiente tramo
+  { id: "68bc623bec8922bb032cde09012a4dff", title: "Video TV2 V2" },
+  { id: "c58855bf68a1455fc22c3b2d65e6ae37", title: "Video TV1 V3" },
+];
+
 function App() {
-  const CLOUDFLARE_VIDEO_ID = "498120a1ed63c498193750ffb859f555";
   const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+
+  // Estado para saber qué video estamos tocando (0, 1, 2...)
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  // Video actual basado en el índice
+  const safeIndex =
+    currentIndex >= 0 && currentIndex < PLAYLIST.length ? currentIndex : 0;
+  const currentVideo = PLAYLIST[safeIndex];
+
+  // Función que se ejecuta cuando termina un video
+  const handleVideoEnd = () => {
+    // Si es el último, volvemos a 0 (Loop)
+    if (currentIndex < PLAYLIST.length - 1) {
+      setCurrentIndex((prevIndex) => prevIndex + 1);
+    } else {
+      return;
+    }
+  };
 
   return (
     <div style={styles.layout}>
       <header style={styles.header}>
-        <h4
-          style={{
-            margin: 0,
-            color: "#555",
-            textTransform: "uppercase",
-            fontFamily: "sans-serif",
-          }}
-        >
-          Test de Resolución
+        <h4 style={{ margin: 0, color: "#555", fontFamily: "sans-serif" }}>
+          TEST DE SECUENCIA
         </h4>
       </header>
 
       <main style={styles.mainGrid}>
-        {/* PANEL IZQUIERDO: VIDEO (Fondo Blanco) */}
         <section style={styles.videoPanel}>
           <div style={styles.videoWrapper}>
-            {/* TÍTULO OVERLAY (Dentro del video) */}
+            {/* Título dinámico según el video actual */}
             <div style={styles.videoOverlay}>
-              <h3 style={{ margin: 0, fontSize: "18px", fontWeight: "700" }}>
-                INTERSUR - TRAMO
-              </h3>
+              <h3 style={{ margin: 0 }}>{currentVideo.title}</h3>
+              {/* Añadimos key para forzar re-render si es necesario, aunque con VideoPlayer optimizado no hace falta */}
             </div>
 
-            {/* REPRODUCTOR VIDEO.JS */}
-            <VideoPlayer videoId={CLOUDFLARE_VIDEO_ID} />
+            <VideoPlayer videoId={currentVideo.id} onEnded={handleVideoEnd} />
           </div>
         </section>
 
-        {/* PANEL DERECHO: MAPA */}
         <section style={styles.mapPanel}>
           <Map
             initialViewState={{
@@ -88,6 +100,7 @@ function App() {
 }
 
 const styles = {
+  // ... (Tus estilos anteriores se mantienen igual, no hace falta cambiarlos)
   layout: {
     display: "flex",
     flexDirection: "column",
@@ -95,7 +108,7 @@ const styles = {
     padding: "30px",
     gap: "20px",
     boxSizing: "border-box",
-    backgroundColor: "#f0f0f0", // Fondo gris suave general
+    backgroundColor: "#f4f4f4",
   },
   header: { height: "30px", display: "flex", alignItems: "center" },
   mainGrid: {
@@ -106,12 +119,12 @@ const styles = {
     minHeight: 0,
   },
   videoPanel: {
-    backgroundColor: "#ffffff", // FONDO BLANCO
+    backgroundColor: "#ffffff",
     borderRadius: "8px",
     border: "2px solid #333",
     display: "flex",
     flexDirection: "column",
-    padding: "15px", // Marco blanco interno
+    padding: "15px",
     justifyContent: "center",
   },
   videoWrapper: {
@@ -119,7 +132,7 @@ const styles = {
     aspectRatio: "16/9",
     backgroundColor: "#000",
     borderRadius: "4px",
-    overflow: "hidden", // Para cortar el video
+    overflow: "hidden",
     position: "relative",
   },
   videoOverlay: {
@@ -132,8 +145,9 @@ const styles = {
       "linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 100%)",
     color: "white",
     zIndex: 10,
-    pointerEvents: "none", // Click-through
+    pointerEvents: "none",
     fontFamily: "sans-serif",
+    fontWeight: "bold",
   },
   mapPanel: {
     backgroundColor: "white",

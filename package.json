@@ -15,7 +15,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-map-gl": "^8.1.0",
-    "video.js": "^8.23.4"
+    "video.js": "^7.21.5",
+    "videojs-vr": "^2.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

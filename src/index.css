@@ -1,63 +1,46 @@
-/* src/index.css */
+/* --- VIDEO.JS 360 --- */
 
-/* ... tus estilos anteriores ... */
-
-/* --- VIDEO.JS LIMPIO --- */
-
-/* Ocultar TODO lo que no sea necesario */
-.video-js .vjs-volume-panel,           /* Volumen */
-.video-js .vjs-fullscreen-control,     /* Pantalla completa */
-.video-js .vjs-picture-in-picture-control, /* Botón flotante */
-.video-js .vjs-subs-caps-button,       /* Subtítulos */
-.video-js .vjs-audio-button,           /* Audio */
-.video-js .vjs-playback-rate,          /* Velocidad */
-.video-js .vjs-remaining-time,         /* Tiempo restante */
-.video-js .vjs-time-control {
-  /* Otros tiempos */
+/* 1. Limpieza de botones estándar (Volumen, Fullscreen, etc) */
+.video-js .vjs-volume-panel,
+.video-js .vjs-fullscreen-control,
+.video-js .vjs-picture-in-picture-control,
+.video-js .vjs-subs-caps-button,
+.video-js .vjs-audio-button {
   display: none !important;
 }
 
-/* Hacer la barra de control minimalista y transparente */
+/* 2. Ocultar el botón de "VR Goggles" (opcional, quítalo si quieres ver el botón) */
+.vjs-vr-button {
+  display: none !important;
+}
+
+/* 3. Asegurar que el canvas 360 ocupe todo */
+.video-js canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
+/* 4. Estilo de controles minimalistas (igual que antes) */
 .video-js .vjs-control-bar {
-  background-color: transparent !important; /* Totalmente transparente */
   background: linear-gradient(
     to top,
     rgba(0, 0, 0, 0.8),
     transparent
-  ) !important; /* Sombra sutil */
+  ) !important;
+  background-color: transparent !important;
   height: 50px;
-  display: flex;
-  align-items: flex-end; /* Pegar los controles al fondo */
-  padding-bottom: 10px;
 }
 
-/* Barra de progreso (Scrubber) más elegante */
-.video-js .vjs-progress-control {
-  position: absolute;
-  width: 96%;
-  left: 2%;
-  bottom: 20px;
-  height: 4px; /* Barra finita */
-}
-
-/* Botón de Play Gigante Centrado */
 .video-js .vjs-big-play-button {
+  /* Tu estilo personalizado del botón play */
   width: 80px !important;
   height: 80px !important;
-  line-height: 76px !important;
-  background-color: rgba(0, 0, 0, 0.4) !important;
-  border: 2px solid #fff !important;
   border-radius: 50% !important;
-  font-size: 50px !important;
-  /* Centrado perfecto */
   top: 50% !important;
   left: 50% !important;
   margin-top: -40px !important;
   margin-left: -40px !important;
-  transition: all 0.2s;
-}
-
-.video-js .vjs-big-play-button:hover {
-  background-color: rgba(0, 0, 0, 0.7) !important;
-  transform: scale(1.1);
+  background-color: rgba(0, 0, 0, 0.5) !important;
+  border: 2px solid white !important;
 }
